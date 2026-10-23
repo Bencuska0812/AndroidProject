@@ -30,7 +30,9 @@ public class MainActivity extends AppCompatActivity {
             if (item.getItemId() == R.id.nav_home) {
                 fragment = new FeedFragment();
             }
-            // később: else if (item.getItemId() == R.id.nav_favorites) { ... }
+            if (item.getItemId() == R.id.nav_favourites) {
+                fragment = new FavouritesFragment();
+            }
             if (fragment == null) return false;
 
             getSupportFragmentManager().beginTransaction()

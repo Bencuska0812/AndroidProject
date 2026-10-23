@@ -15,7 +15,7 @@
         android:layout_height="60dp"
         android:background="#0B6E6D"
         android:gravity="center"
-        android:text="EseményApp"
+        android:text="Eseménynaptár"
         android:textColor="#FFFFFF"
         android:textSize="25sp"
         android:textStyle="bold"
