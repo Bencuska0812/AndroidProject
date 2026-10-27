@@ -50,6 +50,7 @@ public class FeedFragment extends Fragment {
         );
 
         adapter = new EventAdapter(new ArrayList<>());
+        adapter.setParticipationMode(true);
         recyclerView.setAdapter(adapter);
 
         searchInput = view.findViewById(R.id.searchEvents);
@@ -133,12 +134,12 @@ public class FeedFragment extends Fragment {
         for (Event event : allEvents) {
             String eventDate = safe(event.getDate());
 
-            // A dátum nélküli és a már elmúlt eseményeket kihagyjuk.
-            // Az esemény dátuma yyyy-MM-dd formátumú.
+            // A dátum nélküli és a múltbeli eseményeket kihagyjuk.
             if (eventDate.isEmpty() || eventDate.compareTo(today) < 0) {
                 continue;
             }
 
+            // Keresés a név, dátum és helyszín alapján.
             String searchableText =
                     safe(event.getTitle()) + " "
                             + eventDate + " "
@@ -262,7 +263,7 @@ public class FeedFragment extends Fragment {
                 requireContext(),
                 (picker, selectedYear, selectedMonth, selectedDay) -> {
                     String selectedDate = String.format(
-                            Locale.getDefault(),
+                            Locale.ROOT,
                             "%04d-%02d-%02d",
                             selectedYear,
                             selectedMonth + 1,

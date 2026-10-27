@@ -1,5 +1,7 @@
 package hu.nje.esemenyapp;
 
+import com.google.firebase.firestore.Exclude;
+
 public class Event {
     private String id;
     private String title;
@@ -9,14 +11,19 @@ public class Event {
     private boolean isFavourite;
     private String createdByUid;
     private String createdByName;
+    private transient boolean participating;
 
-    // A Firestore ezt használja az adatok beolvasásakor.
     public Event() {
+        // A Firestore használja az adatok beolvasásakor.
     }
 
-    // A korábbi, kézzel létrehozott események miatt marad meg.
-    public Event(String title, String date, String location,
-                 String description, boolean isFavourite) {
+    public Event(
+            String title,
+            String date,
+            String location,
+            String description,
+            boolean isFavourite
+    ) {
         this.title = title;
         this.date = date;
         this.location = location;
@@ -86,5 +93,15 @@ public class Event {
 
     public void setCreatedByName(String createdByName) {
         this.createdByName = createdByName;
+    }
+
+    @Exclude
+    public boolean isParticipating() {
+        return participating;
+    }
+
+    @Exclude
+    public void setParticipating(boolean participating) {
+        this.participating = participating;
     }
 }

@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.ListenerRegistration;
@@ -42,6 +43,28 @@ public class ProfileFragment extends Fragment {
         TextView createdAtView = view.findViewById(R.id.profileCreatedAt);
         TextView eventCountView = view.findViewById(R.id.profileEventCount);
         RecyclerView recyclerView = view.findViewById(R.id.recyclerMyEvents);
+        MaterialButton logoutButton = view.findViewById(R.id.btnLogout);
+
+        logoutButton.setOnClickListener(v -> {
+            FirebaseAuth.getInstance().signOut();
+
+            View headerTitle = requireActivity().findViewById(R.id.headerTitle);
+            View bottomNavigation =
+                    requireActivity().findViewById(R.id.bottomNavigation);
+
+            if (headerTitle != null) {
+                headerTitle.setVisibility(View.GONE);
+            }
+
+            if (bottomNavigation != null) {
+                bottomNavigation.setVisibility(View.GONE);
+            }
+
+            getParentFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragmentContainer, new LoginFragment())
+                    .commit();
+        });
 
         recyclerView.setLayoutManager(
                 new LinearLayoutManager(requireContext())
@@ -57,6 +80,7 @@ public class ProfileFragment extends Fragment {
             usernameView.setText("Nincs bejelentkezett felhasználó");
             createdAtView.setText("Nem érhető el");
             eventCountView.setText("0 db");
+            logoutButton.setVisibility(View.GONE);
             return view;
         }
 

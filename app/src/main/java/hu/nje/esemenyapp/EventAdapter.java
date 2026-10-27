@@ -1,17 +1,21 @@
 package hu.nje.esemenyapp;
 
 import android.app.DatePickerDialog;
+import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -23,6 +27,7 @@ public class EventAdapter
 
     private List<Event> events;
     private boolean editMode = false;
+    private boolean participationMode = false;
 
     public EventAdapter(List<Event> events) {
         this.events = new ArrayList<>(events);
@@ -35,6 +40,11 @@ public class EventAdapter
 
     public void setEditMode(boolean editMode) {
         this.editMode = editMode;
+        notifyDataSetChanged();
+    }
+
+    public void setParticipationMode(boolean participationMode) {
+        this.participationMode = participationMode;
         notifyDataSetChanged();
     }
 
@@ -82,6 +92,7 @@ public class EventAdapter
 
         if (editMode) {
             holder.favourite.setVisibility(View.GONE);
+            holder.participation.setVisibility(View.GONE);
             holder.editEvent.setVisibility(View.VISIBLE);
             holder.deleteEvent.setVisibility(View.VISIBLE);
 
@@ -94,6 +105,9 @@ public class EventAdapter
             );
         } else {
             holder.favourite.setVisibility(View.VISIBLE);
+            holder.participation.setVisibility(
+                    participationMode ? View.VISIBLE : View.GONE
+            );
             holder.editEvent.setVisibility(View.GONE);
             holder.deleteEvent.setVisibility(View.GONE);
 
@@ -122,11 +136,63 @@ public class EventAdapter
                     );
                 });
             });
+
+            updateParticipationButton(holder.participation, event);
+
+            holder.participation.setOnClickListener(view -> {
+                holder.participation.setEnabled(false);
+                boolean wasParticipating = event.isParticipating();
+
+                EventRepository.toggleParticipation(event, error -> {
+                    holder.participation.setEnabled(true);
+
+                    if (error != null) {
+                        Toast.makeText(
+                                view.getContext(),
+                                "Nem sikerült menteni a jelentkezést: "
+                                        + error.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show();
+                        return;
+                    }
+
+                    event.setParticipating(!wasParticipating);
+                    updateParticipationButton(
+                            holder.participation,
+                            event
+                    );
+
+                    String message = event.isParticipating()
+                            ? "Jelentkeztél az eseményre."
+                            : "Visszavontad a jelentkezésed.";
+
+                    Toast.makeText(
+                            view.getContext(),
+                            message,
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+            });
         }
 
         holder.itemView.setOnClickListener(view ->
                 showEventDetails(view, event)
         );
+    }
+
+    private void updateParticipationButton(
+            TextView button,
+            Event event
+    ) {
+        if (event.isParticipating()) {
+            button.setText("×");
+            button.setTextColor(Color.parseColor("#B3261E"));
+            button.setContentDescription("Jelentkezés visszavonása");
+        } else {
+            button.setText("+");
+            button.setTextColor(Color.parseColor("#0D7775"));
+            button.setContentDescription("Jelentkezés az eseményre");
+        }
     }
 
     private void confirmDeleteEvent(View anchor, Event event) {
@@ -140,25 +206,25 @@ public class EventAdapter
                         )
                 )
                 .setNegativeButton("Mégse", null)
-                .setPositiveButton("Törlés", (dialog, which) -> {
-                    EventRepository.deleteEvent(event, error -> {
-                        if (error != null) {
+                .setPositiveButton("Törlés", (dialog, which) ->
+                        EventRepository.deleteEvent(event, error -> {
+                            if (error != null) {
+                                Toast.makeText(
+                                        anchor.getContext(),
+                                        "Nem sikerült törölni: "
+                                                + error.getMessage(),
+                                        Toast.LENGTH_LONG
+                                ).show();
+                                return;
+                            }
+
                             Toast.makeText(
                                     anchor.getContext(),
-                                    "Nem sikerült törölni: "
-                                            + error.getMessage(),
-                                    Toast.LENGTH_LONG
+                                    "Az esemény törölve.",
+                                    Toast.LENGTH_SHORT
                             ).show();
-                            return;
-                        }
-
-                        Toast.makeText(
-                                anchor.getContext(),
-                                "Az esemény törölve.",
-                                Toast.LENGTH_SHORT
-                        ).show();
-                    });
-                })
+                        })
+                )
                 .show();
     }
 
@@ -263,7 +329,6 @@ public class EventAdapter
 
     private void showDatePicker(EditText dateInput) {
         Calendar selectedDate = Calendar.getInstance();
-
         String[] dateParts =
                 dateInput.getText().toString().trim().split("-");
 
@@ -272,10 +337,9 @@ public class EventAdapter
                 int year = Integer.parseInt(dateParts[0]);
                 int month = Integer.parseInt(dateParts[1]) - 1;
                 int day = Integer.parseInt(dateParts[2]);
-
                 selectedDate.set(year, month, day);
             } catch (NumberFormatException ignored) {
-                // Hibás dátum esetén a mai dátummal nyílik meg a naptár.
+                // Hibás dátum esetén a mai dátummal indul a naptár.
             }
         }
 
@@ -320,6 +384,12 @@ public class EventAdapter
         TextView description =
                 dialogView.findViewById(R.id.detailDescription);
         TextView creator = dialogView.findViewById(R.id.detailCreator);
+        MaterialButton participantsToggle =
+                dialogView.findViewById(R.id.participantsToggle);
+        LinearLayout participantsContainer =
+                dialogView.findViewById(R.id.participantsContainer);
+        TextView participantsList =
+                dialogView.findViewById(R.id.participantsList);
 
         title.setText(
                 valueOrFallback(event.getTitle(), "Névtelen esemény")
@@ -340,10 +410,86 @@ public class EventAdapter
                 valueOrFallback(event.getCreatedByName(), "Ismeretlen")
         );
 
-        new AlertDialog.Builder(anchor.getContext())
+        AlertDialog dialog = new AlertDialog.Builder(anchor.getContext())
                 .setView(dialogView)
                 .setPositiveButton("Bezárás", null)
-                .show();
+                .create();
+
+        final boolean[] participantsLoaded = {false};
+
+        participantsToggle.setOnClickListener(view -> {
+            if (participantsContainer.getVisibility() == View.VISIBLE) {
+                participantsContainer.setVisibility(View.GONE);
+                participantsToggle.setText(
+                        "Résztvevők megjelenítése"
+                );
+                return;
+            }
+
+            participantsContainer.setVisibility(View.VISIBLE);
+            participantsToggle.setText(
+                    "Résztvevők elrejtése"
+            );
+
+            if (participantsLoaded[0]) {
+                return;
+            }
+
+            participantsList.setText("Betöltés...");
+
+            EventRepository.loadParticipants(
+                    event.getId(),
+                    (names, error) -> {
+                        if (!dialog.isShowing()) {
+                            return;
+                        }
+
+                        if (error != null) {
+                            participantsList.setText(
+                                    "Nem sikerült betölteni a résztvevőket."
+                            );
+                            Toast.makeText(
+                                    anchor.getContext(),
+                                    error.getMessage(),
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            return;
+                        }
+
+                        participantsLoaded[0] = true;
+
+                        if (names.isEmpty()) {
+                            participantsList.setText(
+                                    "Még senki nem jelentkezett."
+                            );
+                            participantsToggle.setText(
+                                    "Résztvevők elrejtése (0)"
+                            );
+                            return;
+                        }
+
+                        StringBuilder namesText = new StringBuilder();
+
+                        for (int i = 0; i < names.size(); i++) {
+                            if (i > 0) {
+                                namesText.append("\n");
+                            }
+
+                            namesText.append("• ")
+                                    .append(names.get(i));
+                        }
+
+                        participantsList.setText(namesText.toString());
+                        participantsToggle.setText(
+                                "Résztvevők elrejtése ("
+                                        + names.size()
+                                        + ")"
+                        );
+                    }
+            );
+        });
+
+        dialog.show();
     }
 
     private String valueOrFallback(String value, String fallback) {
@@ -376,6 +522,7 @@ public class EventAdapter
         TextView dateLocation;
         TextView creatorName;
         ImageView favourite;
+        TextView participation;
         ImageView editEvent;
         ImageView deleteEvent;
 
@@ -386,6 +533,7 @@ public class EventAdapter
             dateLocation = itemView.findViewById(R.id.dateLocation);
             creatorName = itemView.findViewById(R.id.creatorName);
             favourite = itemView.findViewById(R.id.favourite);
+            participation = itemView.findViewById(R.id.participation);
             editEvent = itemView.findViewById(R.id.editEvent);
             deleteEvent = itemView.findViewById(R.id.deleteEvent);
         }
