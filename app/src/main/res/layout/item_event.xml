@@ -60,29 +60,34 @@
             android:id="@+id/favourite"
             android:layout_width="32dp"
             android:layout_height="32dp"
+            android:layout_gravity="center_vertical"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Kedvenc"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_favourite_blank" />
 
         <TextView
             android:id="@+id/participation"
             android:layout_width="32dp"
             android:layout_height="32dp"
+            android:layout_gravity="center_vertical"
             android:layout_marginStart="6dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:contentDescription="Jelentkezés az eseményre"
             android:focusable="true"
             android:gravity="center"
+            android:includeFontPadding="false"
             android:text="+"
             android:textColor="#0D7775"
-            android:textSize="27sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
 
         <ImageView
             android:id="@+id/editEvent"
             android:layout_width="32dp"
             android:layout_height="32dp"
+            android:layout_gravity="center_vertical"
             android:layout_marginStart="6dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
@@ -96,6 +101,7 @@
             android:id="@+id/deleteEvent"
             android:layout_width="32dp"
             android:layout_height="32dp"
+            android:layout_gravity="center_vertical"
             android:layout_marginStart="6dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
