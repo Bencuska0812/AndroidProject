@@ -1,51 +1,264 @@
 package hu.nje.esemenyapp;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class EventRepository {
-    private static final List<Event> events = new ArrayList<>();
 
-    static {
-        events.add(new Event("Közösségi grillezés", "2026-11-05", "Városi park", "Hozz valamit a közös asztalra.", false));
-        events.add(new Event("Társasjáték est", "2026-11-08", "Közösségi ház", "Kezdőket is várunk.", true));
-        events.add(new Event("Őszi kirándulás", "2026-11-10", "Normafa", "Kényelmes cipőt és vizet hozz magaddal.", false));
-        events.add(new Event("Filmklub", "2026-11-12", "Kulturális központ", "A film után közösen beszélgetünk.", true));
-        events.add(new Event("Közös bográcsozás", "2026-11-14", "Erdei pihenő", "Hozz egy hozzávalót a közös ételhez.", false));
-        events.add(new Event("Könyvcsere délután", "2026-11-16", "Városi könyvtár", "Hozd el a már kiolvasott könyveidet.", false));
-        events.add(new Event("Kézműves foglalkozás", "2026-11-18", "Közösségi ház", "Az alapanyagokat mi biztosítjuk.", false));
-        events.add(new Event("Közös futás", "2026-11-20", "Városi stadion", "Minden tempóban futót szívesen látunk.", true));
-        events.add(new Event("Fotós séta", "2026-11-22", "Belvárosi főtér", "Hozd magaddal a fényképezőgépedet vagy telefonodat.", false));
-        events.add(new Event("Karaoke este", "2026-11-24", "Ifjúsági klub", "Válaszd ki előre a kedvenc dalodat.", false));
-        events.add(new Event("Közös sütés", "2026-11-26", "Közösségi konyha", "Oszd meg velünk a kedvenc receptedet.", false));
-        events.add(new Event("Helytörténeti séta", "2026-11-28", "Városháza előtt", "Ismerjük meg együtt városunk múltját.", false));
-        events.add(new Event("Adománygyűjtő vásár", "2026-11-30", "Művelődési ház", "Hozz magaddal elajándékozható tárgyakat.", false));
-        events.add(new Event("Közös kerékpártúra", "2026-12-02", "Városi park bejárata", "Ellenőrizd indulás előtt a kerékpárodat.", false));
-        events.add(new Event("Karácsonyi kézműveskedés", "2026-12-04", "Közösségi ház", "Készítsünk együtt egyedi ünnepi díszeket.", true));
-        events.add(new Event("Mikulásváró délután", "2026-12-06", "Gyermekközpont", "A gyerekeket játékos programok várják.", false));
-        events.add(new Event("Téli társasjáték-bajnokság", "2026-12-08", "Ifjúsági klub", "Jelentkezz egyénileg vagy csapatban.", true));
-        events.add(new Event("Adventi koncert", "2026-12-10", "Városi templom", "Élvezzük együtt az ünnepi dallamokat.", false));
-        events.add(new Event("Forrócsoki-parti", "2026-12-12", "Közösségi kávézó", "Kóstolj meg többféle forró csokoládét.", false));
-        events.add(new Event("Karácsonyi filmest", "2026-12-14", "Kulturális központ", "Hozz takarót és kedvenc rágcsálnivalót.", false));
-        events.add(new Event("Mézeskalács-díszítés", "2026-12-16", "Közösségi konyha", "A mézeskalácsokat közösen dekoráljuk.", true));
-        events.add(new Event("Ünnepi adománycsomagolás", "2026-12-18", "Városi könyvtár", "Segítsünk örömet szerezni a rászorulóknak.", false));
-        events.add(new Event("Téli fotókiállítás", "2026-12-20", "Művelődési ház", "Hozd el saját téli fotóidat is.", false));
-        events.add(new Event("Évzáró közösségi vacsora", "2026-12-28", "Közösségi ház", "Egy közös vacsorával búcsúztatjuk az évet.", false));
-        events.add(new Event("Újévi célkitűző workshop", "2027-01-03", "Városi könyvtár", "Gondoljuk át együtt a következő év terveit.", false));
+    private static final FirebaseFirestore db =
+            FirebaseFirestore.getInstance();
+
+    public interface EventsListener {
+        void onEventsLoaded(List<Event> events);
+
+        void onError(Exception error);
     }
 
-    public static List<Event> getAll() {
-        return events;
+    public interface FavouriteCallback {
+        void onComplete(Exception error);
     }
 
-    public static List<Event> getFavourites() {
-        List<Event> favourites = new ArrayList<>();
-        for (Event e : events) {
-            if (e.isFavourite()) {
-                favourites.add(e);
-            }
+    public interface SaveEventCallback {
+        void onComplete(Exception error);
+    }
+
+    public static ListenerRegistration listenForEvents(
+            EventsListener listener
+    ) {
+        return db.collection("events")
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        listener.onError(error);
+                        return;
+                    }
+
+                    if (snapshots == null) {
+                        listener.onEventsLoaded(new ArrayList<>());
+                        return;
+                    }
+
+                    List<Event> events = new ArrayList<>();
+
+                    for (QueryDocumentSnapshot document : snapshots) {
+                        Event event = document.toObject(Event.class);
+                        event.setId(document.getId());
+                        event.setFavourite(false);
+                        events.add(event);
+                    }
+
+                    // Az események először rögtön megjelennek.
+                    listener.onEventsLoaded(new ArrayList<>(events));
+
+                    FirebaseUser user =
+                            FirebaseAuth.getInstance().getCurrentUser();
+
+                    if (user == null) {
+                        listener.onError(
+                                new Exception(
+                                        "A kedvencek betöltéséhez jelentkezz be."
+                                )
+                        );
+                        return;
+                    }
+
+                    // A kedvenceket felhasználónként külön tároljuk.
+                    db.collection("users")
+                            .document(user.getUid())
+                            .collection("favourites")
+                            .get()
+                            .addOnSuccessListener(favouriteDocuments -> {
+                                Set<String> favouriteIds = new HashSet<>();
+
+                                for (DocumentSnapshot favouriteDocument
+                                        : favouriteDocuments.getDocuments()) {
+                                    favouriteIds.add(
+                                            favouriteDocument.getId()
+                                    );
+                                }
+
+                                for (Event event : events) {
+                                    event.setFavourite(
+                                            favouriteIds.contains(event.getId())
+                                    );
+                                }
+
+                                listener.onEventsLoaded(
+                                        new ArrayList<>(events)
+                                );
+                            })
+                            .addOnFailureListener(listener::onError);
+                });
+    }
+
+    public static void toggleFavourite(
+            Event event,
+            FavouriteCallback callback
+    ) {
+        FirebaseUser user =
+                FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            callback.onComplete(
+                    new Exception("A kedveléshez jelentkezz be.")
+            );
+            return;
         }
 
-        return favourites;
+        if (event.getId() == null || event.getId().isEmpty()) {
+            callback.onComplete(
+                    new Exception(
+                            "Az esemény Firestore-azonosítója hiányzik."
+                    )
+            );
+            return;
+        }
+
+        DocumentReference favouriteReference = db.collection("users")
+                .document(user.getUid())
+                .collection("favourites")
+                .document(event.getId());
+
+        if (event.isFavourite()) {
+            favouriteReference.delete()
+                    .addOnSuccessListener(unused ->
+                            callback.onComplete(null)
+                    )
+                    .addOnFailureListener(callback::onComplete);
+        } else {
+            favouriteReference.set(event)
+                    .addOnSuccessListener(unused ->
+                            callback.onComplete(null)
+                    )
+                    .addOnFailureListener(callback::onComplete);
+        }
+    }
+
+    public static void createEvent(
+            String title,
+            String date,
+            String location,
+            String description,
+            SaveEventCallback callback
+    ) {
+        FirebaseUser user =
+                FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            callback.onComplete(
+                    new Exception("Esemény létrehozásához jelentkezz be.")
+            );
+            return;
+        }
+
+        String creatorName = user.getDisplayName();
+
+        if (creatorName == null || creatorName.trim().isEmpty()) {
+            creatorName = user.getEmail();
+        }
+
+        Event event = new Event();
+        event.setTitle(title);
+        event.setDate(date);
+        event.setLocation(location);
+        event.setDescription(description);
+        event.setFavourite(false);
+        event.setCreatedByUid(user.getUid());
+        event.setCreatedByName(creatorName);
+
+        db.collection("events")
+                .add(event)
+                .addOnSuccessListener(documentReference ->
+                        callback.onComplete(null)
+                )
+                .addOnFailureListener(callback::onComplete);
+    }
+
+    public static void updateEvent(
+            Event event,
+            SaveEventCallback callback
+    ) {
+        FirebaseUser user =
+                FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            callback.onComplete(
+                    new Exception("Szerkesztéshez jelentkezz be.")
+            );
+            return;
+        }
+
+        if (event.getId() == null || event.getId().isEmpty()) {
+            callback.onComplete(
+                    new Exception("Az esemény azonosítója hiányzik.")
+            );
+            return;
+        }
+
+        if (!user.getUid().equals(event.getCreatedByUid())) {
+            callback.onComplete(
+                    new Exception("Csak a saját eseményedet módosíthatod.")
+            );
+            return;
+        }
+
+        db.collection("events")
+                .document(event.getId())
+                .update(
+                        "title", event.getTitle(),
+                        "date", event.getDate(),
+                        "location", event.getLocation(),
+                        "description", event.getDescription()
+                )
+                .addOnSuccessListener(unused ->
+                        callback.onComplete(null)
+                )
+                .addOnFailureListener(callback::onComplete);
+    }
+
+    public static void deleteEvent(
+            Event event,
+            SaveEventCallback callback
+    ) {
+        FirebaseUser user =
+                FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            callback.onComplete(
+                    new Exception("Törléshez jelentkezz be.")
+            );
+            return;
+        }
+
+        if (event.getId() == null || event.getId().isEmpty()) {
+            callback.onComplete(
+                    new Exception("Az esemény azonosítója hiányzik.")
+            );
+            return;
+        }
+
+        if (!user.getUid().equals(event.getCreatedByUid())) {
+            callback.onComplete(
+                    new Exception("Csak a saját eseményedet törölheted.")
+            );
+            return;
+        }
+
+        db.collection("events")
+                .document(event.getId())
+                .delete()
+                .addOnSuccessListener(unused ->
+                        callback.onComplete(null)
+                )
+                .addOnFailureListener(callback::onComplete);
     }
 }

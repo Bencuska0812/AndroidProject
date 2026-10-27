@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "901181100776",
+    "project_id": "esemenyapp-ff820",
+    "storage_bucket": "esemenyapp-ff820.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:901181100776:android:b9ee2440ff32931e3d6f5d",
+        "android_client_info": {
+          "package_name": "hu.nje.esemenyapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwts0xlsWp3oC2cJ_OeVz4fTa4MRnJZCI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
